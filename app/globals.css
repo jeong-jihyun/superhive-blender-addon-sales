@@ -46,9 +46,12 @@ button.li{width:100%;text-align:left}
 .tr{display:grid;gap:8px;padding:16px 0;border-top:1px solid var(--ln)}.tr:first-child{border-top:0;padding-top:4px}.tr:last-child{padding-bottom:0}
 pre{margin:0;white-space:pre-wrap;font:inherit;font-size:14px;line-height:22px;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:16px}
 .note ul{margin:8px 0 0;padding-left:20px}.note li{padding:4px 0}.lnk{display:inline;text-decoration:underline;text-underline-offset:3px;text-align:left;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}th{text-align:left;color:var(--mu);font-weight:600;font-size:13px}th,td{padding:10px 8px 10px 0;border-bottom:1px solid var(--ln)}.n{text-align:right;padding-right:0;padding-left:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;gap:12px}.sum b{display:block;font-size:20px;line-height:28px;font-variant-numeric:tabular-nums}
+.map{grid-template-columns:96px minmax(0,1fr);align-items:center;gap:12px}input[type=file]{padding:10px 12px;font-size:14px;color:var(--mu)}input[type=file]::file-selector-button{font:inherit;font-weight:700;color:var(--p);background:var(--ps);border:0;border-radius:8px;padding:6px 12px;margin-right:12px}
 
 /* 접은 폴더블 */
-@media(max-width:360px){:root{--gut:16px}.card{padding:16px}.hero h1{font-size:24px;line-height:32px}.seg{gap:4px}.seg button{padding:0 11px}}
+@media(max-width:360px){:root{--gut:16px}.card{padding:16px}.hero h1{font-size:24px;line-height:32px}.seg{gap:4px}.seg button{padding:0 11px}.sum b{font-size:17px}table{font-size:13px}}
 /* 펼친 폴더블·태블릿: 왼쪽 메뉴 */
 @media(min-width:680px){:root{--gut:24px;--tab:0px}.top{position:fixed;left:0;right:0}
 .nav{top:var(--top);right:auto;bottom:0;width:176px;height:auto;display:flex;flex-direction:column;gap:4px;padding:16px 12px;border-top:0;border-right:1px solid var(--ln)}

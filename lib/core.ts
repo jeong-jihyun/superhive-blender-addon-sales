@@ -1,4 +1,6 @@
 // 화면과 서버가 함께 쓰는 순수 함수. 저장 형식을 바꿀 때는 clean()에서 옛 형식을 받아 줄 것.
+import { MAX_SALES, order, type Import, type Sale } from './sales.ts'
+
 export type FileRow = { id: string; name: string; source: string; license: string; ok: boolean }
 export type TestRow = { result: 'pass' | 'fail'; os: string; date: string; memo: string; link: string; version: string }
 export const CHECKS = [
@@ -9,13 +11,13 @@ export const CHECKS = [
 ] as const
 export type CheckKey = (typeof CHECKS)[number][0]
 export type Addon = { id: string; name: string; task: string; limits: string; intro: string; version: string; files: FileRow[]; tests: Record<string, TestRow>; checks: CheckKey[]; createdAt: number; updatedAt: number }
-export type Workspace = { addons: Addon[]; removed: Record<string, number>; versions: string[]; versionsAt: number }
+export type Workspace = { addons: Addon[]; removed: Record<string, number>; versions: string[]; versionsAt: number; sales: Sale[]; imports: Import[]; salesClearedAt: number }
 
 export const newAddon = (id: string, i: AddonInput, at: number): Addon => ({ id, ...i, intro: '', files: [], tests: {}, checks: [], createdAt: at, updatedAt: at })
 
 export const DEFAULT_VERSIONS = ['4.5 LTS', '5.2 LTS', '5.3']
 export const MAX_VERSIONS = 6
-export const empty = (): Workspace => ({ addons: [], removed: {}, versions: [...DEFAULT_VERSIONS], versionsAt: 0 })
+export const empty = (): Workspace => ({ addons: [], removed: {}, versions: [...DEFAULT_VERSIONS], versionsAt: 0, sales: [], imports: [], salesClearedAt: 0 })
 
 export type AddonInput = Pick<Addon, 'name' | 'task' | 'limits' | 'version'>
 export function checkAddon(i: AddonInput): Partial<Record<keyof AddonInput, string>> {
@@ -87,6 +89,12 @@ export function draft(a: Addon, versions: string[], lang: 'ko' | 'en'): string {
     part(ko ? '라이선스' : 'License', lic, ko ? '(아직 확인하지 않음)' : '(not confirmed yet)')].join('\n\n')
 }
 
+// 내려받은 파일에서 되살리기: 없던 것만 더하고, 지금 있는 기록은 더 최근 것을 남긴다.
+export function restore(now: Workspace, file: Workspace, at: number): Workspace {
+  const have = new Set(now.addons.map(x => x.id)), keys = new Set(now.sales.map(x => x.k))
+  return merge(now, { ...file, removed: {}, versionsAt: 0, salesClearedAt: 0, addons: file.addons.map(x => (have.has(x.id) ? x : { ...x, updatedAt: at })), sales: file.sales.filter(x => !keys.has(x.k)).map(x => ({ ...x, t: at })), imports: file.imports.filter(x => x.at > now.salesClearedAt) })
+}
+
 // 두 기기의 기록 합치기: 애드온마다 나중에 고친 쪽을 남기고, 지운 뒤 고치지 않은 것은 지운 채로 둔다.
 export function merge(a: Workspace, b: Workspace): Workspace {
   const removed: Record<string, number> = { ...a.removed }
@@ -99,7 +107,11 @@ export function merge(a: Workspace, b: Workspace): Workspace {
   const addons = [...map.values()].filter(x => !(removed[x.id] >= x.updatedAt)).sort((x, y) => y.createdAt - x.createdAt || x.id.localeCompare(y.id))
   for (const x of addons) delete removed[x.id]
   const v = b.versionsAt > a.versionsAt ? b : a
-  return { addons, removed, versions: [...v.versions], versionsAt: v.versionsAt }
+  // 판매: 같은 줄은 나중에 넣은 값으로, 모두 지운 시각보다 먼저 넣은 것은 버린다.
+  const salesClearedAt = Math.max(a.salesClearedAt, b.salesClearedAt), sm = new Map<string, Sale>(), im = new Map<number, Import>()
+  for (const x of [...a.sales, ...b.sales]) if (x.t > salesClearedAt && x.t >= (sm.get(x.k)?.t ?? 0)) sm.set(x.k, x)
+  for (const x of [...a.imports, ...b.imports]) if (x.at > salesClearedAt) im.set(x.at, x)
+  return { addons, removed, versions: [...v.versions], versionsAt: v.versionsAt, sales: order([...sm.values()]), imports: [...im.values()].sort((x, y) => y.at - x.at), salesClearedAt }
 }
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -137,5 +149,15 @@ export function clean(raw: unknown): Workspace {
     for (const v of r.versions) if (typeof v === 'string' && !checkVersion(v, vs)) vs.push(v)
     if (vs.length) { w.versions = vs; w.versionsAt = num(r.versionsAt) }
   }
+  if (Array.isArray(r.sales)) {
+    const seen = new Set<string>()
+    for (const x of r.sales.slice(0, MAX_SALES)) {
+      if (!x || !isId(x.k) || seen.has(x.k) || !str(x.p, 120) || !Number.isInteger(x.a) || !Number.isInteger(x.e)) continue
+      seen.add(x.k); w.sales.push({ k: x.k, d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : '', p: str(x.p, 120), a: x.a, e: x.e, r: x.r === true, t: num(x.t) })
+    }
+    order(w.sales)
+  }
+  if (Array.isArray(r.imports)) w.imports = r.imports.slice(0, 200).filter(x => x && num(x.at)).map(x => ({ at: num(x.at), name: str(x.name, 120), n: num(x.n) }))
+  w.salesClearedAt = num(r.salesClearedAt)
   return w
 }

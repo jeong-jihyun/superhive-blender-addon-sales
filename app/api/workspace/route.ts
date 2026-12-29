@@ -11,7 +11,7 @@ export async function PUT(req: Request) {
   const s = await session()
   if (!s) return fail(401, '로그인이 필요해요')
   const text = await req.text()
-  if (text.length > 2_000_000) return fail(413, '기록이 너무 커요')
+  if (text.length > 4_000_000) return fail(413, '기록이 너무 커요')
   let body: { data?: unknown; revision?: unknown }
   try { body = JSON.parse(text) } catch { return fail(400, '형식이 맞지 않아요') }
   if (!body || typeof body.data !== 'object' || !Number.isInteger(body.revision)) return fail(400, '형식이 맞지 않아요')
