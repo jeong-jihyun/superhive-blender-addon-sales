@@ -7,7 +7,7 @@ import { usePatch, useStore } from './store'
 
 const KIND = { ext: '확장(extension)', old: '예전 방식(bl_info)', none: '알 수 없음' }
 /** 애드온 파일 올리기. id가 있으면 그 애드온을 새 파일로 바꾸고, 없으면 같은 애드온을 찾거나 새로 만든다. */
-export function Drop({ id, sample }: { id?: string; sample?: boolean }) {
+export function Drop({ id }: { id?: string }) {
   const { ws, edit, say } = useStore(), patch = usePatch(), router = useRouter()
   const [over, setOver] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('')
   const save = (all: Entry[], name: string, size: number) => {
@@ -33,7 +33,6 @@ export function Drop({ id, sample }: { id?: string; sample?: boolean }) {
     } catch (e) { setErr(e instanceof Error && e.message === 'big' ? '200MB보다 작은 파일을 올려 주세요' : '파일을 읽지 못했어요. 암호가 없는 ZIP인지 확인해 주세요') }
     setBusy(false)
   }
-  const demo = async () => { setErr(''); const z = await import('@/lib/zip'), b = z.sampleZip(); save(z.readZip(b), z.SAMPLE, b.length) }
   return <>
     <label className={`drop ${over ? 'on' : ''}`} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]) }}>
       <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5M4 16v4h16v-4" /></svg>
@@ -41,7 +40,6 @@ export function Drop({ id, sample }: { id?: string; sample?: boolean }) {
       <input type="file" accept=".zip,.py,application/zip,application/x-zip-compressed,text/x-python" disabled={busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void take(f) }} />
     </label>
     {err && <p className="note bad" role="alert">{err}</p>}
-    {sample && <button className="btn s" onClick={() => void demo()}>예시 애드온으로 해 보기</button>}
   </>
 }
 

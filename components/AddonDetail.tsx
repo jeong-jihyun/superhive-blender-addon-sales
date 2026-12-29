@@ -2,6 +2,7 @@
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { blockers, CHECKS, draft, isLink, supported, testState, type Addon, type FileRow, type Tab } from '@/lib/core'
+import { isSample } from '@/lib/samples'
 import FileForm from './FileForm'
 import { Drop, ScanView } from './Scan'
 import { Bar, Cells, StatusChip, TEST_LABEL } from './Status'
@@ -16,7 +17,7 @@ export default function AddonDetail({ a, onEdit, onDelete }: { a: Addon; onEdit:
   const [file, setFile] = useState<FileRow | 'new' | null>(null), [test, setTest] = useState<string | null>(null), [lang, setLang] = useState<'ko' | 'en'>('ko')
   const left = blockers(a, ws.versions), text = draft(a, ws.versions, lang), n = a.intro.trim().length
   return <>
-    <div className="card"><div className="row"><h1 className="el">{a.name}</h1><button className="btn s m" onClick={onEdit}>고치기</button></div><p className="mu">v{a.version} · {a.task || '반복 작업을 아직 적지 않았어요'}</p><Bar a={a} versions={ws.versions} /><StatusChip a={a} versions={ws.versions} /></div>
+    <div className="card"><div className="row"><h1 className="el">{a.name}</h1><button className="btn s m" onClick={onEdit}>고치기</button></div><p className="mu">v{a.version} · {a.task || '반복 작업을 아직 적지 않았어요'}</p><Bar a={a} versions={ws.versions} /><span className="row" style={{ justifyContent: 'flex-start', gap: 8 }}><StatusChip a={a} versions={ws.versions} />{isSample(a) && <span className="chip">예시</span>}</span></div>
     <div className="seg" role="tablist" aria-label="애드온 내용">{TABS.map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => go(k)}>{t}</button>)}</div>
     {tab === 'scan' && (a.scan ? <ScanView a={a} s={a.scan} /> : <Drop id={a.id} />)}
     {tab === 'license' && <section className="card"><div className="row"><h2>출처와 라이선스</h2><button className="btn m" onClick={() => setFile('new')}>파일 추가</button></div>

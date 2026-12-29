@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { blockers, testState, type Addon, type Blocker } from '@/lib/core'
 import AddonForm from './AddonForm'
+import Samples from './Samples'
 import { Drop } from './Scan'
 import { Bar, StatusChip } from './Status'
 import { useStore } from './store'
@@ -22,7 +23,8 @@ export default function Today() {
         : <><h1>모두 출시할 준비가 됐어요</h1><p>Superhive에는 직접 올려 주세요.</p></>}
       {n ? <Link className="btn" href={to(n.a, n.left[0])}>이어서 하기</Link> : null}
     </section>
-    <Drop sample={!ws.addons.length} />
+    <Drop />
+    {!ws.addons.length && <Samples />}
     {!ws.addons.length && <button className="lnk" style={{ minHeight: 44, justifySelf: 'center' }} onClick={() => setOpen(true)}>파일이 없으면 직접 적기</button>}
     {fails.length > 0 && <section className="card"><h2>시험 실패</h2><div>{fails.map(({ a, v }) => <Link className="li" key={a.id + v} href={`/addons/${a.id}?tab=test`}><span className="grow"><b className="el">{a.name}</b><span className="mu el">{a.tests[v].memo}</span></span><span className="chip bad">{v}</span></Link>)}</div></section>}
     {ws.addons.length > 0 && <div className="two">

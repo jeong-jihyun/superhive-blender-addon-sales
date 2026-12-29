@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { strToU8, zipSync } from 'fflate'
-import { applyScan, blockers, clean, draft, empty, newAddon, sameAddon } from '../lib/core.ts'
+import { applyScan, blockers, checkFile, clean, draft, empty, newAddon, sameAddon } from '../lib/core.ts'
 import { cleanScan, isBad, RULES, scan, tidy } from '../lib/scan.ts'
-import { readZip, sampleZip } from '../lib/zip.ts'
+import { addSamples, isSample, SAMPLES, sampleZip } from '../lib/samples.ts'
+import { readZip } from '../lib/zip.ts'
 
 const M = 'schema_version = "1.0.0"\nid = "t" # 이름\nversion = "1.0.0"\nname = "Tool # 1"\ntagline = "Do it"\nmaintainer = \'Me\'\nblender_version_min = "4.2.0"\nlicense = [\n  "SPDX:GPL-3.0-or-later", # 주석\n]\n'
 const S = (code: string, manifest = M, more: Record<string, string> = {}) => scan([{ path: 't/blender_manifest.toml', text: manifest }, { path: 't/__init__.py', text: code }, ...Object.entries(more).map(([path, text]) => ({ path, text }))], 't.zip', 10, 1)
@@ -39,7 +40,7 @@ test('예시 ZIP: 읽고, 저장하고, 출시 보류와 소개 글에 이어진
   const b = sampleZip(), s = scan(readZip(b), 'q.zip', b.length, 5)
   assert.deepEqual(s.issues.map(i => [i.r, i.lv]), [['bgl', 'bad'], ['network', 'wa'], ['junk', 'wa']]); assert.deepEqual(s.ops, [{ label: 'Batch Rename', desc: 'Rename all selected objects with a prefix and a number' }, { label: 'Restore Names', desc: 'Bring back the names used before the last rename' }])
   let n = 0; const a0 = { ...newAddon('a', { name: '이름', task: '일', limits: '', version: '1.0.0' }, 1), checks: ['guide' as const] }, a = { ...a0, ...applyScan(a0, s, () => 'f' + ++n) }
-  assert.deepEqual([a.name, a.version, a.task, a.checks, a.files[0].license, a.files[0].ok], ['Quick Renamer (예시)', '1.2.0', '일', [], 'GPL-3.0-or-later', false]); assert.ok(blockers(a, ['5.3']).some(x => x.tab === 'scan')); assert.ok(draft(a, ['5.3'], 'en').includes('Features\n- Batch Rename: Rename all'))
+  assert.deepEqual([a.name, a.version, a.task, a.checks, a.files[0].license, a.files[0].ok], ['Quick Renamer', '1.2.0', '일', [], 'GPL-3.0-or-later', false]); assert.ok(blockers(a, ['5.3']).some(x => x.tab === 'scan')); assert.ok(draft(a, ['5.3'], 'en').includes('Features\n- Batch Rename: Rename all'))
   const w = { ...empty(), addons: [a] }; assert.deepEqual(clean(JSON.parse(JSON.stringify(w))), w); assert.ok(sameAddon(a, s))
   const skipped = { ...a, scan: { ...s, skip: ['bgl', 'junk'] } }; assert.equal(isBad(skipped.scan).length, 0); assert.ok(!blockers(skipped, ['5.3']).some(x => x.tab === 'scan'))
   const fixed = { ...s, issues: s.issues.filter(i => i.r !== 'bgl') }, again = { ...skipped, ...applyScan(skipped, fixed, () => 'z') }; assert.deepEqual(again.scan!.skip, ['junk']); assert.equal(again.files.length, 1)
@@ -48,4 +49,16 @@ test('이상한 값과 깨진 파일', () => {
   assert.equal(cleanScan({ kind: 'x' }), undefined); assert.deepEqual(cleanScan({ kind: 'ext', issues: [{ r: '__proto__' }, { r: 'bgl', at: [1, 'a'] }], ops: [{}, null], skip: ['toString'] })!.issues, [{ r: 'bgl', lv: 'bad', at: ['', 'a'], n: 0 }])
   assert.throws(() => readZip(strToU8('zip이 아님'))); const z = readZip(zipSync({ 'a\\b.py': strToU8('x=1'), 'big.bin': new Uint8Array(10) })); assert.deepEqual(z, [{ path: 'a/b.py', text: 'x=1' }, { path: 'big.bin' }])
   const t = Date.now(); S(('"' + 'a'.repeat(50) + '\n').repeat(20000) + 'class A_OT_x(Operator):\n' + '   \n'.repeat(20000)); assert.ok(Date.now() - t < 3000, '느린 정규식이 없어야 한다')
+})
+
+test('예시 10개: 저마다 다른 문제를 보여 주고, 두 번 넣어도 늘지 않으며, 지울 때 내 애드온은 남는다', () => {
+  const mine = newAddon('mine', { name: '내 애드온', task: '', limits: '', version: '1.0.0' }, 1); let n = 0; const uid = () => 'u' + ++n
+  const w = addSamples({ ...empty(), addons: [mine] }, SAMPLES.map(s => s.id), 1000, uid); assert.equal(w.addons.length, 11); assert.equal(addSamples(w, SAMPLES.map(s => s.id), 2000, uid).addons.length, 11)
+  assert.deepEqual(w.addons.slice(0, 10).map(a => [a.name, a.scan!.issues.map(i => i.r + (i.lv === 'bad' ? '!' : '')).join(' ')]), [
+    ['Quick Renamer', 'bgl! network junk'], ['Render Preset Pack', 'nodetree! eevee!'], ['Turntable Maker', 'fcurves!'], ['Smooth Shade Fixer', 'smooth! oldkind'], ['Asset Shelf Sync', 'binary! network'],
+    ['Batch Exporter', 'override! shader!'], ['Node Group Kit', 'tagline! nodeio!'], ['Material Swapper', 'license unregister'], ['Viewport Ruler', ''], ['Palette Keeper', '']])
+  for (const a of w.addons.slice(0, 10)) { assert.ok(isSample(a) && a.task && a.scan!.ops.length, a.name); assert.ok(a.scan!.version && a.scan!.min, a.name) }
+  assert.deepEqual(w.addons.filter(a => !blockers(a, w.versions).length).map(a => a.name), ['Viewport Ruler', 'Palette Keeper'], '둘은 출시 준비가 끝난 모습'); assert.equal(isSample(mine), false)
+  for (const a of w.addons.slice(0, 10)) { assert.ok(a.intro.length >= 20, a.name); const five = a.scan!.issues.some(i => i.lv === 'bad' && !['override', 'shader', 'nodeio', 'smooth', 'tagline'].includes(i.r)); if (five) for (const v of ['5.2 LTS', '5.3']) assert.notEqual(a.tests[v]?.result, 'pass', a.name + ': 고장 날 코드가 있는데 통과로 적으면 안 된다'); for (const f of a.files) if (f.ok) assert.equal(checkFile(f), null, a.name + ' ' + f.name) }
+  assert.deepEqual(clean(JSON.parse(JSON.stringify(w))), w)
 })
