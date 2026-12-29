@@ -5,6 +5,7 @@ import { useState } from 'react'
 import AddonDetail from './AddonDetail'
 import AddonForm from './AddonForm'
 import Dialog from './Dialog'
+import { Drop } from './Scan'
 import { Bar, StatusChip } from './Status'
 import { useStore } from './store'
 
@@ -15,10 +16,10 @@ export default function Addons({ id }: { id?: string }) {
   const list = ws.addons.filter(x => (x.name + ' ' + x.task).toLowerCase().includes(k))
   return <div className={`md ${id ? 'open' : ''}`}>
     <section className="lst stack">
-      <div className="row"><h1>애드온</h1><button className="btn m" onClick={() => setOpen('new')}>새 애드온</button></div>
+      <div className="row"><h1>애드온</h1><button className="btn s m" onClick={() => setOpen('new')}>직접 적기</button></div>
       {ws.addons.length > 0 && <input id="q" type="search" aria-label="애드온 검색" placeholder="이름이나 작업으로 검색" value={q} onChange={e => setQ(e.target.value)} />}
-      {!ws.addons.length ? <div className="card"><h2>되풀이하는 작업부터 적어 볼까요</h2><p className="mu">손으로 반복하는 일을 하나 적으면 첫 애드온이 돼요.</p></div>
-        : !list.length ? <p className="mu">찾는 애드온이 없어요.</p>
+      <Drop sample={!ws.addons.length} />
+      {!ws.addons.length ? null : !list.length ? <p className="mu">찾는 애드온이 없어요.</p>
         : <div className="pick">{list.map(x => <Link key={x.id} href={`/addons/${x.id}`} className={`card ${x.id === id ? 'on' : ''}`} aria-current={x.id === id ? 'true' : undefined}><span className="row"><b className="el">{x.name}</b><span className="mu">v{x.version}</span></span><span className="mu el">{x.task || '아직 적지 않았어요'}</span><Bar a={x} versions={ws.versions} /><StatusChip a={x} versions={ws.versions} /></Link>)}</div>}
     </section>
     <section className="det stack">

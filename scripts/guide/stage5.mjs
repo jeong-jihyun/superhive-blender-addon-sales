@@ -3,8 +3,8 @@ const dlg = p.locator('dialog'), save = dlg.getByRole('button', { name: '저장'
 const closed = async () => { await dlg.waitFor({ state: 'detached' }); await p.waitForFunction(() => !document.querySelector('.toast').textContent); };
 const card = p.locator('.pick a', { hasText: '테스트 도구' }), row = p.locator('.tr', { hasText: '테스트 도구' });
 
-await go('/addons'); await shot('오른쪽 위 ‘새 애드온’ ①을 누르세요', [[1, btn('새 애드온')]]);
-await btn('새 애드온').click(); await p.fill('#f-name', '테스트 도구');
+await go('/addons'); await shot('오른쪽 위 ‘직접 적기’ ①을 누르세요', [[1, btn('직접 적기')]]);
+await btn('직접 적기').click(); await p.fill('#f-name', '테스트 도구');
 await shot('이름 ②에 ‘테스트 도구’만 넣고 ‘저장’ ③을 누르세요', [[2, p.locator('#f-name')], [3, save]]);
 await save.click(); await closed(); await shot('‘출처’ 칸의 ‘파일 추가’ ④를 누르세요', [[4, btn('파일 추가')]]);
 await btn('파일 추가').click(); await p.fill('#l-name', 'main.py'); await btn('직접 만들었어요').click(); await p.selectOption('#l-lic', 'GPL-3.0-or-later'); await p.check('#l-ok');

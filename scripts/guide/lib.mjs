@@ -20,7 +20,7 @@ export async function shot(text, marks = []) {
     const r = e.getBoundingClientRect(), see = n === '보기', color = see ? '#1B7F5A' : '#E4570F', d = document.createElement('div');
     d.className = 'guide-mark';
     d.style.cssText = `position:fixed;left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px;border:3px solid ${color};border-radius:14px;z-index:99;pointer-events:none`;
-    d.innerHTML = `<b style="position:absolute;${r.top < 40 || (see && e.matches('.li,.cell,.chip')) ? 'bottom' : 'top'}:${see ? -26 : -15}px;${see ? `right:${Math.max(-3, r.right + 9 - innerWidth)}px` : e.matches('input,textarea,select,.li,.lnk,.ck') ? 'right:10px' : `left:${Math.max(-8, 8 - r.left)}px`};min-width:28px;height:28px;padding:0 7px;border-radius:14px;background:${color};color:#fff;font:800 16px/28px Pretendard;text-align:center;white-space:nowrap">${see ? '결과' : n}</b>`;
+    d.innerHTML = `<b style="position:absolute;${r.top < 40 || (see && e.matches('.li,.cell,.chip,.iss')) ? 'bottom' : 'top'}:${see ? -26 : -15}px;${see ? `right:${Math.max(-3, r.right + 9 - innerWidth)}px` : e.matches('input,textarea,select,.li,.lnk,.ck') ? 'right:10px' : `left:${Math.max(-8, 8 - r.left)}px`};min-width:28px;height:28px;padding:0 7px;border-radius:14px;background:${color};color:#fff;font:800 16px/28px Pretendard;text-align:center;white-space:nowrap">${see ? '결과' : n}</b>`;
     (document.querySelector('dialog[open]') ?? document.body).append(d);
     // 창은 움직이는 효과 때문에 fixed 기준이 달라질 수 있어 어긋난 만큼 옮긴다
     const q = d.getBoundingClientRect(); d.style.left = `${r.left - 5 + (r.left - 5 - q.left)}px`; d.style.top = `${r.top - 5 + (r.top - 5 - q.top)}px`;

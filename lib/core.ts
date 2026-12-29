@@ -1,4 +1,5 @@
 // 화면과 서버가 함께 쓰는 순수 함수. 저장 형식을 바꿀 때는 clean()에서 옛 형식을 받아 줄 것.
+import { cleanScan, isBad, tidy, type Scan } from './scan.ts'
 import { MAX_SALES, order, type Import, type Sale } from './sales.ts'
 
 export type FileRow = { id: string; name: string; source: string; license: string; ok: boolean }
@@ -10,7 +11,7 @@ export const CHECKS = [
   ['mark', '상품 페이지에 라이선스를 적었어요', '상품 페이지에 라이선스를 적어 주세요'],
 ] as const
 export type CheckKey = (typeof CHECKS)[number][0]
-export type Addon = { id: string; name: string; task: string; limits: string; intro: string; version: string; files: FileRow[]; tests: Record<string, TestRow>; checks: CheckKey[]; createdAt: number; updatedAt: number }
+export type Addon = { id: string; name: string; task: string; limits: string; intro: string; version: string; files: FileRow[]; tests: Record<string, TestRow>; checks: CheckKey[]; scan?: Scan; createdAt: number; updatedAt: number }
 export type Workspace = { addons: Addon[]; removed: Record<string, number>; versions: string[]; versionsAt: number; sales: Sale[]; imports: Import[]; salesClearedAt: number }
 
 export const newAddon = (id: string, i: AddonInput, at: number): Addon => ({ id, ...i, intro: '', files: [], tests: {}, checks: [], createdAt: at, updatedAt: at })
@@ -46,7 +47,7 @@ export const testState = (a: Addon, blender: string): TestState => {
 }
 export const supported = (a: Addon, versions: string[]) => versions.filter(v => testState(a, v) === 'pass')
 
-export type Tab = 'license' | 'test' | 'final' | 'page'
+export type Tab = 'scan' | 'license' | 'test' | 'final' | 'page'
 export type Blocker = { tab: Tab | 'info'; text: string }
 // 출시 점검: 하나라도 남아 있으면 출시 보류
 export function blockers(a: Addon, versions: string[]): Blocker[] {
@@ -54,6 +55,7 @@ export function blockers(a: Addon, versions: string[]): Blocker[] {
   if (!a.task.trim()) b.push({ tab: 'info', text: '줄여 주는 반복 작업을 적어 주세요' })
   if (!a.files.length) b.push({ tab: 'license', text: '사용한 파일의 출처를 적어 주세요' })
   for (const f of a.files) if (!f.ok) b.push({ tab: 'license', text: `${f.name}의 출처를 확인해 주세요` })
+  if (a.scan) { const n = isBad(a.scan).length; if (n) b.push({ tab: 'scan', text: `파일 검사에서 찾은 문제 ${n}개를 고쳐 주세요` }) }
   if (!supported(a, versions).length) b.push({ tab: 'test', text: '통과한 Blender 버전이 하나 이상 필요해요' })
   if (a.intro.trim().length < 20) b.push({ tab: 'page', text: '하는 일을 20자 이상 적어 주세요' })
   if (!a.limits.trim()) b.push({ tab: 'page', text: '알려진 제한을 적어 주세요' })
@@ -62,8 +64,17 @@ export function blockers(a: Addon, versions: string[]): Blocker[] {
 }
 export const steps = (a: Addon, versions: string[]) => {
   const left = new Set(blockers(a, versions).map(x => x.tab))
-  return [!left.has('license'), !left.has('test'), !left.has('final') && !left.has('page') && !left.has('info')]
+  return [!left.has('license'), !left.has('test') && !left.has('scan'), !left.has('final') && !left.has('page') && !left.has('info')]
 }
+
+// 검사한 파일을 애드온 기록에 옮긴다. 직접 적은 내용은 덮어쓰지 않고, 이름과 버전만 파일을 따른다.
+export function applyScan(a: Addon, s: Scan, uid: () => string): Partial<Addon> {
+  const version = tidy(s.version) || a.version, have = new Set(a.files.map(f => f.name))
+  const files = have.has('Python 코드') || s.kind === 'none' ? a.files : [...a.files, { id: uid(), name: 'Python 코드', source: '', license: s.license.slice(0, 80), ok: false }]
+  const skip = (a.scan?.skip ?? []).filter(k => s.issues.some(i => i.r === k))
+  return { name: s.name.trim().length > 1 ? s.name.trim().slice(0, 60) : a.name, version, intro: a.intro || s.tag, files, checks: version === a.version ? a.checks : [], scan: { ...s, skip } }
+}
+export const sameAddon = (a: Addon, s: Scan) => (s.key && a.scan?.key ? a.scan.key === s.key : !!s.name && a.name.toLowerCase() === s.name.trim().toLowerCase())
 
 export function checkFile(f: Omit<FileRow, 'id'>): string | null {
   if (!f.name.trim()) return '파일 이름을 적어 주세요'
@@ -84,6 +95,7 @@ export function draft(a: Addon, versions: string[], lang: 'ko' | 'en'): string {
   const lic = [...new Set(a.files.filter(f => f.ok).map(f => f.license))].join(', ')
   const part = (h: string, body: string, none: string) => `${h}\n${body.trim() || none}`
   return [`${a.name} v${a.version}`, a.intro.trim() || (ko ? '(하는 일을 아직 적지 않음)' : '(not written yet)'),
+    ...(a.scan?.ops.length ? [part(ko ? '기능' : 'Features', a.scan.ops.map(o => `- ${o.label}${o.desc ? `: ${o.desc}` : ''}`).join('\n'), '')] : []),
     part(ko ? '지원 버전' : 'Compatibility', v && `Blender ${v}`, ko ? '(시험을 통과한 버전 없음)' : '(no tested version yet)'),
     part(ko ? '알려진 제한' : 'Known limitations', a.limits, ko ? '(아직 적지 않음)' : '(not written yet)'),
     part(ko ? '라이선스' : 'License', lic, ko ? '(아직 확인하지 않음)' : '(not confirmed yet)')].join('\n\n')
@@ -141,7 +153,8 @@ export function clean(raw: unknown): Workspace {
     if (!x || typeof x !== 'object') continue
     const o = x as Record<string, unknown>
     if (!isId(o.id) || !str(o.name, 60).trim() || w.addons.some(k => k.id === o.id)) continue
-    w.addons.push({ id: o.id, name: str(o.name, 60), task: str(o.task, 500), limits: str(o.limits, 500), intro: str(o.intro, 500), version: str(o.version, 14) || '0.1.0', files: cleanFiles(o.files), tests: cleanTests(o.tests), checks: CHECKS.map(c => c[0]).filter(k => Array.isArray(o.checks) && o.checks.includes(k)), createdAt: num(o.createdAt), updatedAt: num(o.updatedAt) })
+    const sc = cleanScan(o.scan)
+    w.addons.push({ id: o.id, name: str(o.name, 60), task: str(o.task, 500), limits: str(o.limits, 500), intro: str(o.intro, 500), version: str(o.version, 14) || '0.1.0', files: cleanFiles(o.files), tests: cleanTests(o.tests), checks: CHECKS.map(c => c[0]).filter(k => Array.isArray(o.checks) && o.checks.includes(k)), ...(sc && { scan: sc }), createdAt: num(o.createdAt), updatedAt: num(o.updatedAt) })
   }
   if (r.removed && typeof r.removed === 'object') for (const [k, v] of Object.entries(r.removed).slice(-2000)) if (isId(k)) w.removed[k] = num(v)
   if (Array.isArray(r.versions)) {

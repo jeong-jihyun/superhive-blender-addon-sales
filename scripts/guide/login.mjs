@@ -6,8 +6,8 @@ await p.route('**/api/workspace', (r) => { if (r.request().method() === 'PUT') {
 await go('/settings'); await shot('맨 위 ‘구글로 로그인’ ①을 누르고 구글 계정을 고르세요', [[1, p.getByRole('link', { name: '구글로 로그인' })]]);
 user = { name: '내 이름', email: 'me@example.com' };
 await go('/settings'); await p.getByRole('button', { name: '로그아웃' }).waitFor(); await shot('내 이름과 오른쪽 위 ‘저장됨’이 보여요', [['보기', p.locator('section.card').first().locator('div').first()], ['보기', p.locator('a.save')]]);
-await go('/addons'); await shot('‘새 애드온’ ②를 누르세요', [[2, p.getByRole('button', { name: '새 애드온' })]]);
-await p.getByRole('button', { name: '새 애드온' }).click(); await p.fill('#f-name', '동기화 시험'); const save = p.locator('dialog').getByRole('button', { name: '저장' });
+await go('/addons'); await shot('‘직접 적기’ ②를 누르세요', [[2, p.getByRole('button', { name: '직접 적기' })]]);
+await p.getByRole('button', { name: '직접 적기' }).click(); await p.fill('#f-name', '동기화 시험'); const save = p.locator('dialog').getByRole('button', { name: '저장' });
 await shot('이름 ③에 ‘동기화 시험’을 넣고 ‘저장’ ④를 누르세요', [[3, p.locator('#f-name')], [4, save]]);
 await save.click(); await p.locator('dialog').waitFor({ state: 'detached' }); await p.waitForTimeout(3000);
 await go('/addons'); await shot('다른 기기에서 같은 계정으로 로그인하면 여기에도 보여요', [['보기', p.locator('.pick a', { hasText: '동기화 시험' })]]);

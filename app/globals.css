@@ -50,6 +50,11 @@ table{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}th{tex
 .sum{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;gap:12px}.sum b{display:block;font-size:20px;line-height:28px;font-variant-numeric:tabular-nums}
 .map{grid-template-columns:96px minmax(0,1fr);align-items:center;gap:12px}input[type=file]{padding:10px 12px;font-size:14px;color:var(--mu)}input[type=file]::file-selector-button{font:inherit;font-weight:700;color:var(--p);background:var(--ps);border:0;border-radius:8px;padding:6px 12px;margin-right:12px}
 
+.drop{position:relative;border:2px dashed #9DB0BA;border-radius:18px;background:var(--sf);padding:24px 20px;gap:8px;justify-items:center;text-align:center;cursor:pointer}.drop.on{border-color:var(--p);background:var(--ps)}.drop:focus-within{outline:2px solid var(--p);outline-offset:2px}.drop .i{width:36px;height:36px;color:var(--p)}.drop b{font-size:16px}.drop .mu{font-weight:400}
+.drop input[type=file]{position:absolute;left:0;top:0;width:1px;min-height:0;height:1px;padding:0;opacity:0;overflow:hidden}
+.kv{grid-template-columns:104px minmax(0,1fr);gap:8px 12px}.kv dt,.kv dd{line-height:24px}.kv dd{margin:0;font-weight:600}
+.iss{display:grid;gap:4px;padding:16px 0;border-top:1px solid var(--ln)}.iss:first-child{border-top:0;padding-top:0}.iss:last-child{padding-bottom:0}.iss code{font-size:13px;line-height:20px;color:var(--mu)}.iss.off b{color:var(--mu);font-weight:400}
+
 /* 접은 폴더블 */
 @media(max-width:360px){:root{--gut:16px}.card{padding:16px}.hero h1{font-size:24px;line-height:32px}.seg{gap:4px}.seg button{padding:0 11px}.sum b{font-size:17px}table{font-size:13px}}
 /* 펼친 폴더블·태블릿: 왼쪽 메뉴 */

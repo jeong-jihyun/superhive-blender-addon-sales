@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { blockers, testState, type Addon, type Blocker } from '@/lib/core'
 import AddonForm from './AddonForm'
+import { Drop } from './Scan'
 import { Bar, StatusChip } from './Status'
 import { useStore } from './store'
 
@@ -16,11 +17,13 @@ export default function Today() {
   const fails = ws.addons.flatMap(a => ws.versions.filter(v => testState(a, v) === 'fail').map(v => ({ a, v })))
   return <div className="stack">
     <section className="hero">
-      {!ws.addons.length ? <><h1>되풀이하는 작업부터<br />적어 볼까요</h1><p>손으로 반복하는 일을 적으면 첫 애드온이 돼요.</p></>
+      {!ws.addons.length ? <><h1>애드온을 올리면<br />팔 준비를 도와드려요</h1><p>정보를 자동으로 뽑고, 새 Blender에서 고장 날 곳을 찾아 드려요.</p></>
         : n ? <><p>출시에 가장 가까운 애드온</p><h1>{n.a.name},<br />{n.left.length}건만 확인하면 돼요</h1><p>{n.left[0].text}</p></>
         : <><h1>모두 출시할 준비가 됐어요</h1><p>Superhive에는 직접 올려 주세요.</p></>}
-      {n ? <Link className="btn" href={to(n.a, n.left[0])}>이어서 하기</Link> : <button className="btn" onClick={() => setOpen(true)}>{ws.addons.length ? '새 애드온 등록' : '첫 애드온 등록'}</button>}
+      {n ? <Link className="btn" href={to(n.a, n.left[0])}>이어서 하기</Link> : null}
     </section>
+    <Drop sample={!ws.addons.length} />
+    {!ws.addons.length && <button className="lnk" style={{ minHeight: 44, justifySelf: 'center' }} onClick={() => setOpen(true)}>파일이 없으면 직접 적기</button>}
     {fails.length > 0 && <section className="card"><h2>시험 실패</h2><div>{fails.map(({ a, v }) => <Link className="li" key={a.id + v} href={`/addons/${a.id}?tab=test`}><span className="grow"><b className="el">{a.name}</b><span className="mu el">{a.tests[v].memo}</span></span><span className="chip bad">{v}</span></Link>)}</div></section>}
     {ws.addons.length > 0 && <div className="two">
       <section className="card"><h2>남은 일 {all.length}건</h2>{all.length ? <div>{all.slice(0, 6).map(({ a, b }, i) => <Link className="li" key={i} href={to(a, b)}><span className="grow"><b className="el">{b.text}</b><span className="mu el">{a.name}</span></span></Link>)}</div> : <p className="mu">남은 일이 없어요.</p>}</section>
