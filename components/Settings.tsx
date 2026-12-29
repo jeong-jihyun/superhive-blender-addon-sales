@@ -25,7 +25,7 @@ export default function Settings() {
     </section>
     <section className="card"><h2>시험할 Blender 버전</h2>
       <div>{ws.versions.map(x => <div className="li" key={x}><b className="grow">{x}</b><button className="btn s m" aria-label={`${x} 빼기`} disabled={ws.versions.length === 1} onClick={() => versions(l => l.filter(y => y !== x))}>빼기</button></div>)}</div>
-      <form className="row" onSubmit={e => { e.preventDefault(); const x = v.trim(), m = checkVersion(x, ws.versions); setErr(m ?? ''); if (!m) { versions(l => [...l, x]); setV('') } }}><input id="nv" aria-label="추가할 버전" aria-invalid={!!err} placeholder="예: 5.4" value={v} onChange={e => setV(e.target.value)} /><button className="btn m" style={{ minHeight: 52 }}>추가</button></form>{err && <span className="err" role="alert">{err}</span>}
+      <form className="row" onSubmit={e => { e.preventDefault(); const x = v.trim(), m = checkVersion(x, ws.versions); setErr(m ?? ''); if (!m) { versions(l => [...l, x]); setV('') } }}><input id="nv" aria-label="추가할 버전" aria-invalid={!!err} placeholder="예: 5.4" value={v} onChange={e => { setV(e.target.value); setErr('') }} /><button className="btn m" style={{ minHeight: 52 }}>추가</button></form>{err && <span className="err" role="alert">{err}</span>}
     </section>
     <section className="card"><h2>이용 요금</h2><p><b>모든 기능이 무료예요.</b></p><p className="mu">요금제, 결제, 광고가 없어요.</p></section>
     <section className="card"><h2>내 기록</h2><button className="btn s" onClick={save}>파일로 내려받기</button><button className="btn s d" onClick={() => setAsk(true)}>{user ? '계정과 기록 모두 지우기' : '이 기기의 기록 모두 지우기'}</button></section>

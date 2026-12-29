@@ -4,3 +4,7 @@ node_modules
 .vercel
 next-env.d.ts
 *.tsbuildinfo
+
+# 테스트 안내 사진
+guide/
+!scripts/guide/
