@@ -18,7 +18,7 @@ export default function Addons({ id }: { id?: string }) {
     <section className="lst stack">
       <div className="row"><h1>애드온</h1><button className="btn s m" onClick={() => setOpen('new')}>직접 적기</button></div>
       {ws.addons.length > 0 && <input id="q" type="search" aria-label="애드온 검색" placeholder="이름이나 작업으로 검색" value={q} onChange={e => setQ(e.target.value)} />}
-      <Drop sample={!ws.addons.length} />
+      <Drop sample={!ws.addons.some(x => x.scan?.key === 'quick_renamer_sample')} />
       {!ws.addons.length ? null : !list.length ? <p className="mu">찾는 애드온이 없어요.</p>
         : <div className="pick">{list.map(x => <Link key={x.id} href={`/addons/${x.id}`} className={`card ${x.id === id ? 'on' : ''}`} aria-current={x.id === id ? 'true' : undefined}><span className="row"><b className="el">{x.name}</b><span className="mu">v{x.version}</span></span><span className="mu el">{x.task || '아직 적지 않았어요'}</span><Bar a={x} versions={ws.versions} /><StatusChip a={x} versions={ws.versions} /></Link>)}</div>}
     </section>

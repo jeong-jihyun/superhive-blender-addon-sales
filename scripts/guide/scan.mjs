@@ -1,7 +1,7 @@
 import { b, btn, go, p, sheet, shot } from './lib.mjs';
 import { path } from './sample.mjs';
 const card = (t) => p.locator('section.card', { hasText: t }), iss = (t) => p.locator('.iss', { hasText: t }), tab = (n) => p.getByRole('tab', { name: n });
-await go('/'); await shot('첫 화면의 ‘예시 애드온으로 해 보기’ ①을 누르세요', [[1, btn('예시 애드온으로 해 보기')]]);
+await go('/addons'); await shot('‘예시 애드온으로 해 보기’ ①을 누르세요', [[1, btn('예시 애드온으로 해 보기')]]);
 await btn('예시 애드온으로 해 보기').click(); await iss('bgl').waitFor(); await p.waitForTimeout(3200);
 await shot('‘고칠 것 1개’와 고쳐야 할 줄이 보여요', [['보기', iss('bgl')]]);
 await shot('아래로 내리면 자동으로 찾은 버전, 라이선스가 보여요', [['보기', card('자동으로 찾은 정보')]]);
