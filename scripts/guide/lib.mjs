@@ -8,7 +8,7 @@ export const b = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { exec
 export const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
 export const p = await c.newPage();
 export const btn = (n, o) => p.getByRole('button', { name: n, ...o });
-const ready = 'main h1';
+const ready = 'main h1:visible';
 export const go = async (u) => { await p.goto(base + u); await p.locator(ready).first().waitFor(); await p.waitForTimeout(1000); };
 let shots = [];
 // 입력칸은 이름이 왼쪽 위에 있어 번호를 오른쪽 위에 붙인다. 화면 밖으로 나가는 번호는 안으로 당긴다

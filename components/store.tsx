@@ -1,6 +1,6 @@
 'use client'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { clean, empty, merge, type Workspace } from '@/lib/core'
+import { clean, empty, merge, type Addon, type Workspace } from '@/lib/core'
 
 type User = { name: string; email: string }
 export type Status = 'device' | 'saving' | 'saved' | 'offline' | 'expired'
@@ -96,4 +96,10 @@ export function Provider({ children }: { children: ReactNode }) {
     write(GUEST, null); leave(); say('기록을 모두 지웠어요')
   }
   return <C value={{ ws, ready, user, loginReady, status, toast, say, edit, logout, erase }}>{children}</C>
+}
+
+// 애드온 하나를 고친다. 고친 시각을 항상 앞으로만 보내야 기기끼리 합칠 때 최신 내용이 남는다.
+export const usePatch = () => {
+  const { edit } = useStore()
+  return (id: string, f: (a: Addon) => Partial<Addon>) => edit(w => ({ ...w, addons: w.addons.map(a => (a.id === id ? { ...a, ...f(a), updatedAt: Math.max(Date.now(), a.updatedAt + 1) } : a)) }))
 }
