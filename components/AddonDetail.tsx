@@ -3,6 +3,7 @@ import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { blockers, CHECKS, draft, introEn, isLink, supported, testState, type Addon, type FileRow, type Tab } from '@/lib/core'
 import { isSample } from '@/lib/samples'
+import AutoTest from './AutoTest'
 import FileForm from './FileForm'
 import Pack from './Pack'
 import { Drop, ScanView } from './Scan'
@@ -25,7 +26,8 @@ export default function AddonDetail({ a, onEdit, onDelete }: { a: Addon; onEdit:
     {tab === 'license' && <section className="card"><div className="row"><h2>출처와 라이선스</h2><button className="btn m" onClick={() => setFile('new')}>파일 추가</button></div>
       {a.files.length ? <div>{a.files.map(f => <button className="li" key={f.id} onClick={() => setFile(f)}><span className="grow"><b className="el">{f.name}</b><span className="mu el">{f.source || '출처를 아직 몰라요'}{f.license && ` · ${f.license}`}</span></span><span className={`chip ${f.ok ? '' : 'inf'}`}>{f.ok ? '확인' : '미확인'}</span></button>)}</div> : <p className="mu">코드, 아이콘, 예제 파일의 출처를 하나씩 적어 주세요.</p>}
       <p className="note">라이선스가 법에 맞는지 자동으로 판정하지 않아요. Superhive는 Blender 기능을 쓰는 코드에 GPL과 함께 쓸 수 있는 라이선스를 요구해요.</p></section>}
-    {tab === 'test' && <section className="card"><h2>직접 시험한 결과</h2><p className="mu">칸을 눌러 결과를 적어 주세요. 앱이 Blender를 실행하지는 않아요.</p><Cells a={a} versions={ws.versions} onPick={setTest} />
+    {tab === 'test' && <AutoTest a={a} onScan={() => go('scan')} />}
+    {tab === 'test' && <section className="card"><h2>시험 결과</h2><p className="mu">칸을 누르면 직접 적거나 고칠 수 있어요. 기능이 제대로 되는지는 내 Blender에서 눌러 보고 적어 주세요.</p><Cells a={a} versions={ws.versions} onPick={setTest} />
       {ws.versions.some(v => a.tests[v]) && <div>{ws.versions.filter(v => a.tests[v]).map(v => { const t = a.tests[v]; return <div className="li" key={v}><span className="grow"><b>{v} {TEST_LABEL[testState(a, v)]}</b><span className="mu" style={{ display: 'block' }}>{t.date}, {t.os}{t.memo && `, ${t.memo}`}</span></span>{isLink(t.link) && <a className="btn s m" href={t.link} target="_blank" rel="noopener noreferrer">증거</a>}</div> })}</div>}
       <p className="note">통과한 버전만 소개 글에 들어가요. 지금은 {supported(a, ws.versions).join(', ') || '아직 없어요'}{supported(a, ws.versions).length > 0 && '예요'}.</p></section>}
     {tab === 'shots' && <Shots a={a} />}

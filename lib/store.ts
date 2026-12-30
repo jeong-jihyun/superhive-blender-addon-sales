@@ -10,6 +10,8 @@ export async function migrate(q: Query) {
   await q(`create table if not exists users (id bigint generated always as identity primary key, google_sub text unique not null, name text not null, email text not null, created_at timestamptz not null default now())`)
   await q(`create table if not exists sessions (token_hash text primary key, user_id bigint not null references users(id) on delete cascade, expires_at timestamptz not null)`)
   await q(`create table if not exists workspaces (user_id bigint primary key references users(id) on delete cascade, data jsonb not null, revision integer not null default 1, updated_at timestamptz not null default now())`)
+  await q(`create table if not exists settings (key text primary key, value text not null)`)
+  await q(`create table if not exists blender_runs (id uuid primary key, user_id bigint not null references users(id) on delete cascade, status text not null default 'run', result jsonb, at timestamptz not null default now())`)
 }
 
 export async function signIn(q: Query, p: { sub: string; name: string; email: string }): Promise<string> {
@@ -43,3 +45,22 @@ export async function save(q: Query, userId: string, data: Workspace, revision: 
     : await q(`update workspaces set data = $2::jsonb, revision = revision + 1, updated_at = now() where user_id = $1 and revision = $3 returning revision`, [userId, json, revision])
   return rows[0] ? Number(rows[0].revision) : null
 }
+
+// Blender 자동 시험 기록. Vercel 무료 한도(월 CPU 5시간)를 넘지 않게 횟수를 막는다.
+export const DAY_RUNS = 20, MONTH_RUNS = 400
+export async function startRun(q: Query, userId: string, id: string): Promise<'ok' | 'busy' | 'day' | 'month'> {
+  await q(`delete from blender_runs where at < now() - interval '31 days'`)
+  const [c] = await q(`select count(*) filter (where user_id = $1 and at > now() - interval '1 day') as day, count(*) filter (where user_id = $1 and status in ('run','setup') and at > now() - interval '6 minutes') as busy, count(*) as month from blender_runs`, [userId])
+  if (Number(c.busy)) return 'busy'
+  if (Number(c.day) >= DAY_RUNS) return 'day'
+  if (Number(c.month) >= MONTH_RUNS) return 'month'
+  await q(`insert into blender_runs (id, user_id) values ($1, $2)`, [id, userId])
+  return 'ok'
+}
+export const setRun = (q: Query, id: string, status: 'run' | 'setup' | 'done' | 'error', result: unknown = null) => q(`update blender_runs set status = $2, result = $3::jsonb where id = $1`, [id, status, JSON.stringify(result)])
+export async function getRun(q: Query, userId: string, id: string) {
+  const [r] = await q(`select status, result, at < now() - interval '6 minutes' as late from blender_runs where id = $1 and user_id = $2`, [id, userId])
+  return r ? { status: r.late && (r.status === 'run' || r.status === 'setup') ? 'error' : String(r.status), result: r.result } : null
+}
+export const getSetting = async (q: Query, key: string) => (await q(`select value from settings where key = $1`, [key]))[0]?.value as string | undefined
+export const setSetting = (q: Query, key: string, value: string) => q(`insert into settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`, [key, value])

@@ -54,8 +54,21 @@ export const RUN_SH = String.raw`cd "$1"; f="$2"; shift 2
 for v in "$@"; do
   b=/opt/blender/$v/blender; [ -x "$b" ] || continue
   export BLENDER_USER_RESOURCES="$PWD/user-$v" HOME="$PWD/home-$v"; mkdir -p "$BLENDER_USER_RESOURCES" "$HOME"
-  timeout -k 5 90 "$b" -b --factory-startup --offline-mode -P run.py -- "$PWD/$f" "$PWD/out-$v.json" > "log-$v.txt" 2>&1; c=$?
+  timeout -k 5 55 "$b" -b --factory-startup --offline-mode -P run.py -- "$PWD/$f" "$PWD/out-$v.json" > "log-$v.txt" 2>&1; c=$?
   [ -s "out-$v.json" ] || echo '{}' > "out-$v.json"
   echo "@@$v $c $(head -c 4000 "out-$v.json" | tr -d '\n')"
+  echo "@!$v $(grep -m1 '^ERROR' "log-$v.txt" | sed "s#$PWD/##g" | head -c 300)"
 done
 `
+/** Blender가 든 환경 준비. 내려받은 파일은 Blender 공식 SHA-256과 맞는지 확인한다. */
+export const SETUP_SH = String.raw`set -e
+apt-get update -qq
+apt-get install -y -qq xz-utils libx11-6 libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0
+cd /tmp
+for v in "$@"; do
+  s=\${v%.*}; f=blender-$v-linux-x64.tar.xz; u=https://download.blender.org/release/Blender$s
+  curl -sfLO "$u/$f"; curl -sfL "$u/blender-$v.sha256" | grep "$f" | sha256sum -c -
+  mkdir -p "/opt/blender/$s"; tar xf "$f" -C "/opt/blender/$s" --strip-components=1; rm "$f"
+done
+for b in /opt/blender/*/blender; do "$b" --version > /dev/null; done
+`.replaceAll('\\$', '$')
