@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { applyScan, newAddon, sameAddon, type Addon } from '@/lib/core'
 import { isBad, RULES, scan, type Entry, type Scan } from '@/lib/scan'
+import { putFile } from '@/lib/files'
 import { usePatch, useStore } from './store'
 
 const KIND = { ext: '확장(extension)', old: '예전 방식(bl_info)', none: '알 수 없음' }
@@ -10,15 +11,16 @@ const KIND = { ext: '확장(extension)', old: '예전 방식(bl_info)', none: '�
 export function Drop({ id }: { id?: string }) {
   const { ws, edit, say } = useStore(), patch = usePatch(), router = useRouter()
   const [over, setOver] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('')
-  const save = (all: Entry[], name: string, size: number) => {
+  const save = (all: Entry[], f: File) => {
+    const name = f.name, size = f.size, keep = (k: string) => void putFile(`zip:${k}`, f).catch(() => say('ZIP을 이 기기에 보관하지 못했어요'))
     const s = scan(all, name, size, Date.now()), uid = () => crypto.randomUUID()
     if (s.kind === 'none') return setErr(s.issues.some(i => i.r === 'nested') ? `${RULES.nested.t}. ${RULES.nested.why}` : 'Blender 애드온을 찾지 못했어요. blender_manifest.toml이나 bl_info가 있는 ZIP을 올려 주세요')
     const old = ws.addons.find(a => (id ? a.id === id : sameAddon(a, s)))
     if (id && old?.scan?.key && s.key && old.scan.key !== s.key) return setErr(`다른 애드온(${s.name}) 파일이에요. 애드온 목록에서 올려 주세요`)
-    if (old) { patch(old.id, a => applyScan(a, s, uid)); say('새 파일로 다시 검사했어요') }
+    if (old) { patch(old.id, a => applyScan(a, s, uid)); keep(old.id); say('새 파일로 다시 검사했어요') }
     else {
       const t = Date.now(), a = newAddon(uid(), { name: name.replace(/\.(zip|py)$/i, '').slice(0, 60), task: '', limits: '', version: '0.1.0' }, t)
-      edit(w => ({ ...w, addons: [{ ...a, ...applyScan(a, s, uid) }, ...w.addons] })); say('애드온을 등록하고 검사했어요')
+      edit(w => ({ ...w, addons: [{ ...a, ...applyScan(a, s, uid) }, ...w.addons] })); keep(a.id); say('애드온을 등록하고 검사했어요')
       return router.push(`/addons/${a.id}?tab=scan`)
     }
     if (!id) router.push(`/addons/${old.id}?tab=scan`)
@@ -29,7 +31,7 @@ export function Drop({ id }: { id?: string }) {
     try {
       const z = await import('@/lib/zip')
       if (!/\.(zip|py)$/i.test(f.name)) setErr('애드온 ZIP이나 .py 파일을 골라 주세요')
-      else save(await z.readFile(f), f.name, f.size)
+      else save(await z.readFile(f), f)
     } catch (e) { setErr(e instanceof Error && e.message === 'big' ? '200MB보다 작은 파일을 올려 주세요' : '파일을 읽지 못했어요. 암호가 없는 ZIP인지 확인해 주세요') }
     setBusy(false)
   }

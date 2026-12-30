@@ -13,11 +13,11 @@ test('입력 규칙', () => {
 })
 const T = (result: 'pass' | 'fail', version = '0.1.0'): TestRow => ({ result, os: 'Windows 11', date: '2026-12-29', memo: '확인', link: '', version })
 const V = ['4.5 LTS', '5.3']
-const done = (): Addon => ({ ...A('a', 1), task: '일', limits: '제한', intro: '이름을 규칙대로 한꺼번에 바꿔 주는 도구예요', files: [{ id: 'f', name: 'a.py', source: '직접 작성', license: 'GPL-3.0-or-later', ok: true }], tests: { '4.5 LTS': T('pass'), '5.3': T('fail') }, checks: ['guide', 'log', 'pkg', 'mark'] })
+const done = (): Addon => ({ ...A('a', 1), task: '일', limits: '제한', intro: '이름을 규칙대로 한꺼번에 바꿔 주는 도구예요', files: [{ id: 'f', name: 'a.py', source: '직접 작성', license: 'GPL-3.0-or-later', ok: true }], tests: { '4.5 LTS': T('pass'), '5.3': T('fail') }, checks: ['guide', 'log', 'pkg', 'mark'], introEn: 'Rename many objects at once', shots: [1, 2, 3, 4, 5].map(i => ({ id: 's' + i, cap: '', fit: 'cover' as const, w: 1920 })) })
 test('출시 점검: 모두 갖추면 통과, 하나라도 빠지면 보류', () => {
   assert.deepEqual(blockers(done(), V), []); assert.deepEqual(steps(done(), V), [true, true, true])
-  assert.equal(blockers(A('n', 1), V).length, 9)
-  const cases: Partial<Addon>[] = [{ files: [] }, { files: [{ ...done().files[0], ok: false }] }, { tests: {} }, { tests: { '5.3': T('fail') } }, { checks: ['guide'] }, { intro: '짧음' }, { limits: ' ' }, { task: '' }]
+  assert.equal(blockers(A('n', 1), V).length, 11)
+  const cases: Partial<Addon>[] = [{ files: [] }, { files: [{ ...done().files[0], ok: false }] }, { tests: {} }, { tests: { '5.3': T('fail') } }, { checks: ['guide'] }, { intro: '짧음' }, { limits: ' ' }, { task: '' }, { shots: done().shots!.slice(1) }, { introEn: '' }]
   for (const c of cases) assert.ok(blockers({ ...done(), ...c }, V).length > 0, JSON.stringify(c))
 })
 test('실패·예전 버전·목록에 없는 시험은 지원 버전이 아니다', () => {
@@ -28,6 +28,15 @@ test('실패·예전 버전·목록에 없는 시험은 지원 버전이 아니�
 test('소개 글에는 통과한 버전과 확인한 라이선스만 들어간다', () => {
   const a = done(); a.files.push({ id: 'g', name: 'x.svg', source: '', license: 'CC-BY-4.0', ok: false })
   const t = draft(a, V, 'ko'); assert.ok(t.includes('Blender 4.5 LTS') && !t.includes('5.3') && !t.includes('CC-BY')); assert.ok(draft(a, V, 'en').includes('Compatibility'))
+})
+test('영어 소개 글은 영어 칸만 쓰고, 없으면 빈칸이라고 적는다', () => {
+  const a = { ...done(), limitsEn: undefined }, t = draft(a, V, 'en')
+  assert.ok(t.includes('Rename many objects at once') && t.includes('Install from Disk') && t.includes('(not written yet)') && !/[가-힣]/.test(t.replace(a.name, '')))
+  assert.ok(!draft({ ...a, limitsEn: 'None known' }, V, 'en').includes('(not'))
+})
+test('그림 설정: 이상한 값과 겹친 그림은 거른다', () => {
+  const w = clean({ addons: [{ ...done(), shots: [{ id: 'a', cap: 'x'.repeat(90), fit: '?', w: 'a' }, { id: 'a' }, null, { id: '../b' }, ...Array.from({ length: 20 }, (_, i) => ({ id: 'k' + i, fit: 'contain', w: 10 }))] }] }).addons[0].shots!
+  assert.equal(w[0].cap.length, 60); assert.deepEqual([w[0].fit, w[0].w, w[1].id, w[1].fit], ['cover', 0, 'k0', 'contain']); assert.ok(w.length <= 12)
 })
 test('출처·시험 입력 규칙', () => {
   assert.ok(checkFile({ name: 'a', source: '', license: 'MIT', ok: true })); assert.equal(checkFile({ name: 'a', source: '', license: '', ok: false }), null)

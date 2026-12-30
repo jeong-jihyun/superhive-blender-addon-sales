@@ -1,5 +1,6 @@
 'use client'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { dropAll } from '@/lib/files'
 import { clean, empty, merge, type Addon, type Workspace } from '@/lib/core'
 
 type User = { name: string; email: string }
@@ -93,7 +94,7 @@ export function Provider({ children }: { children: ReactNode }) {
   }
   const erase = async () => {
     if (me.current) { const r = await fetch('/api/me', { method: 'DELETE' }).catch(() => null); if (!r?.ok) return say('지우지 못했어요. 잠시 뒤 다시 눌러 주세요') }
-    write(GUEST, null); leave(); say('기록을 모두 지웠어요')
+    write(GUEST, null); void dropAll(); leave(); say('기록을 모두 지웠어요')
   }
   return <C value={{ ws, ready, user, loginReady, status, toast, say, edit, logout, erase }}>{children}</C>
 }

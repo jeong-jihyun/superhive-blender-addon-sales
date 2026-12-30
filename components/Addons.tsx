@@ -8,6 +8,7 @@ import Dialog from './Dialog'
 import Samples from './Samples'
 import { Drop } from './Scan'
 import { Bar, StatusChip } from './Status'
+import { dropFiles } from '@/lib/files'
 import { isSample } from '@/lib/samples'
 import { useStore } from './store'
 
@@ -32,6 +33,6 @@ export default function Addons({ id }: { id?: string }) {
     </section>
     {open === 'new' && <AddonForm onClose={() => setOpen(null)} onSaved={x => router.push(`/addons/${x}`)} />}
     {open === 'edit' && a && <AddonForm addon={a} onClose={() => setOpen(null)} />}
-    {open === 'del' && a && <Dialog label="애드온 지우기" onClose={() => setOpen(null)}><div><h2>{a.name}</h2><p>이 애드온을 지울까요? 지우면 되돌릴 수 없어요.</p><div className="row"><button className="btn s" onClick={() => setOpen(null)}>취소</button><button className="btn" onClick={() => { edit(w => ({ ...w, addons: w.addons.filter(x => x.id !== a.id), removed: { ...w.removed, [a.id]: Math.max(Date.now(), a.updatedAt) } })); setOpen(null); say('애드온을 지웠어요'); router.replace('/addons') }}>지우기</button></div></div></Dialog>}
+    {open === 'del' && a && <Dialog label="애드온 지우기" onClose={() => setOpen(null)}><div><h2>{a.name}</h2><p>이 애드온을 지울까요? 지우면 되돌릴 수 없어요.</p><div className="row"><button className="btn s" onClick={() => setOpen(null)}>취소</button><button className="btn" onClick={() => { edit(w => ({ ...w, addons: w.addons.filter(x => x.id !== a.id), removed: { ...w.removed, [a.id]: Math.max(Date.now(), a.updatedAt) } })); void dropFiles([a]); setOpen(null); say('애드온을 지웠어요'); router.replace('/addons') }}>지우기</button></div></div></Dialog>}
   </div>
 }

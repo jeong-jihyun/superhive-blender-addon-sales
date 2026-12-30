@@ -2,6 +2,8 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { addSamples, isSample, sampleOf, SAMPLES } from '@/lib/samples'
+import { dropFiles } from '@/lib/files'
+import { sampleFiles } from '@/lib/sampleArt'
 import Dialog from './Dialog'
 import { useStore } from './store'
 
@@ -9,12 +11,12 @@ import { useStore } from './store'
 export default function Samples() {
   const { ws, edit, say } = useStore(), router = useRouter(), [open, setOpen] = useState<'list' | 'del' | null>(null)
   const mine = ws.addons.filter(isSample), left = SAMPLES.filter(s => !sampleOf(ws, s.id))
-  const add = (ids: string[]) => { const next = addSamples(ws, ids, Date.now(), () => crypto.randomUUID()); edit(w => ({ ...w, addons: [...next.addons.filter(a => !w.addons.some(x => x.id === a.id)), ...w.addons] })); return next }
+  const add = (ids: string[]) => { const next = addSamples(ws, ids, Date.now(), () => crypto.randomUUID()); edit(w => ({ ...w, addons: [...next.addons.filter(a => !w.addons.some(x => x.id === a.id)), ...w.addons] })); void sampleFiles(next.addons.filter(a => !ws.addons.some(x => x.id === a.id))).catch(() => say('예시 그림을 만들지 못했어요')); return next }
   const see = (id: string) => { const a = sampleOf(ws, id) ?? sampleOf(add([id]), id); setOpen(null); if (a) router.push(`/addons/${a.id}`) }
   const wipe = () => {
     const ids = new Set(mine.map(a => a.id))
     edit(w => ({ ...w, addons: w.addons.filter(a => !ids.has(a.id)), removed: { ...w.removed, ...Object.fromEntries(w.addons.filter(a => ids.has(a.id)).map(a => [a.id, Math.max(Date.now(), a.updatedAt)])) } }))
-    setOpen(null); say(`예시 ${ids.size}개를 지웠어요`); router.replace('/addons')
+    void dropFiles(mine); setOpen(null); say(`예시 ${ids.size}개를 지웠어요`); router.replace('/addons')
   }
   return <>
     <button className="btn s" onClick={() => setOpen('list')}>예시 애드온 {SAMPLES.length}개 보기</button>

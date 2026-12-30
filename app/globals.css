@@ -55,6 +55,8 @@ table{width:100%;border-collapse:collapse;font-size:14px;line-height:20px}th{tex
 .kv{grid-template-columns:104px minmax(0,1fr);gap:8px 12px}.kv dt,.kv dd{line-height:24px}.kv dd{margin:0;font-weight:600}
 .iss{display:grid;gap:4px;padding:16px 0;border-top:1px solid var(--ln)}.iss:first-child{border-top:0;padding-top:0}.iss:last-child{padding-bottom:0}.iss code{font-size:13px;line-height:20px;color:var(--mu)}.iss.off b{color:var(--mu);font-weight:400}
 
+.shots{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}.shotp{width:100%;aspect-ratio:2;border-radius:12px;border:1px solid var(--ln);background:var(--ps);display:grid;place-content:center;text-align:center;padding:0;font-size:14px;color:var(--mu)}.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.acts .btn.m{width:100%;padding:0 4px}
+
 /* 접은 폴더블 */
 @media(max-width:360px){:root{--gut:16px}.card{padding:16px}.hero h1{font-size:24px;line-height:32px}.seg{gap:4px}.seg button{padding:0 11px}.sum b{font-size:17px}table{font-size:13px}}
 /* 펼친 폴더블·태블릿: 왼쪽 메뉴 */

@@ -1,0 +1,16 @@
+import { b, btn, go, p, sheet, shot } from './lib.mjs';
+const tab = (n) => p.getByRole('tab', { name: n }), card = (t) => p.locator('section.card', { hasText: t });
+await go('/addons'); await btn('예시 애드온 10개 보기').click(); await btn(/Quick Renamer/).click(); await p.getByText('자동으로 찾은 정보').waitFor(); await p.waitForTimeout(3200);
+const pic = [1, 2].map((i) => ({ name: `s${i}.png`, mimeType: 'image/png', buffer: null })); for (const [i, x] of pic.entries()) x.buffer = Buffer.from(await p.evaluate((i) => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1000; const g = c.getContext('2d'); g.fillStyle = i ? '#5E97B3' : '#82B378'; g.fillRect(0, 0, 1600, 1000); g.fillStyle = '#fff'; for (let k = 0; k < 5; k++) g.fillRect(160 + k * 270, 300 + (k % 2) * 120, 200, 200); return c.toDataURL().split(',')[1] }, i), 'base64');
+await shot('위쪽 ‘그림’ ①을 누르세요', [[1, tab('그림')]]); await tab('그림').click();
+await shot('‘스크린샷 올리기’ ②를 눌러 사진을 2장 고르세요', [[2, p.locator('.det .drop')]]);
+await p.setInputFiles('.det input[accept="image/*"]', pic); await p.getByText('5장이에요').waitFor(); await p.waitForTimeout(3200);
+await shot('‘5장을 채웠어요’가 보여요', [['보기', p.locator('.det .note')]]);
+await shot('맨 아래 그림의 ‘앞으로’ ③을 누르면 순서가 바뀌어요', [[3, btn('5번째 그림 앞으로')]]);
+await sheet('테스트3_스크린샷 올리기', '테스트 3. 스크린샷 올리기');
+await go('/addons'); await btn('예시 애드온 10개 보기').click(); await btn(/Palette Keeper/).click(); await p.getByText('자동으로 찾은 정보').waitFor(); await p.waitForTimeout(3200); await tab('출시 점검').click();
+await shot('위쪽 줄을 왼쪽으로 밀고 ‘출시 점검’ ①을 누르세요', [[1, tab('출시 점검')]]);
+await shot('아래에 받을 자료 5가지가 모두 준비돼 있어요', [['보기', card('판매 자료 한 번에 받기').locator('div').first()]]);
+await shot('‘판매 자료 내려받기’ ②를 누르면 ZIP 하나로 받아져요', [[2, btn('판매 자료 내려받기')]]);
+await tab('소개 글').click(); await btn('영어', { exact: true }).click(); await shot('‘소개 글’의 ‘영어’ ③에서 받을 글을 미리 볼 수 있어요', [[3, btn('영어', { exact: true })]]);
+await sheet('테스트4_판매 자료 받기', '테스트 4. 판매 자료 받기'); await b.close();

@@ -1,5 +1,5 @@
 // 화면과 서버가 함께 쓰는 순수 함수. 저장 형식을 바꿀 때는 clean()에서 옛 형식을 받아 줄 것.
-import { cleanScan, isBad, tidy, type Scan } from './scan.ts'
+import { cleanScan, isBad, RULES, tidy, type Scan } from './scan.ts'
 import { MAX_SALES, order, type Import, type Sale } from './sales.ts'
 
 export type FileRow = { id: string; name: string; source: string; license: string; ok: boolean }
@@ -11,7 +11,11 @@ export const CHECKS = [
   ['mark', '상품 페이지에 라이선스를 적었어요', '상품 페이지에 라이선스를 적어 주세요'],
 ] as const
 export type CheckKey = (typeof CHECKS)[number][0]
-export type Addon = { id: string; name: string; task: string; limits: string; intro: string; version: string; files: FileRow[]; tests: Record<string, TestRow>; checks: CheckKey[]; scan?: Scan; createdAt: number; updatedAt: number }
+/** 판매 그림. 그림 파일은 올린 기기에만 있고(lib/files.ts), 여기에는 순서와 설정만 남긴다. */
+export type Shot = { id: string; cap: string; fit: 'cover' | 'contain'; w: number }
+// Superhive 상품 안내(2026-12 확인): 그림 5장 이상, 2:1, 가로 1200px 이상, 상품 글은 영어
+export const NEED_SHOTS = 5, MAX_SHOTS = 12, MIN_SHOT_W = 1200
+export type Addon = { id: string; name: string; task: string; limits: string; intro: string; version: string; files: FileRow[]; tests: Record<string, TestRow>; checks: CheckKey[]; scan?: Scan; shots?: Shot[]; introEn?: string; limitsEn?: string; createdAt: number; updatedAt: number }
 export type Workspace = { addons: Addon[]; removed: Record<string, number>; versions: string[]; versionsAt: number; sales: Sale[]; imports: Import[]; salesClearedAt: number }
 
 export const newAddon = (id: string, i: AddonInput, at: number): Addon => ({ id, ...i, intro: '', files: [], tests: {}, checks: [], createdAt: at, updatedAt: at })
@@ -47,7 +51,7 @@ export const testState = (a: Addon, blender: string): TestState => {
 }
 export const supported = (a: Addon, versions: string[]) => versions.filter(v => testState(a, v) === 'pass')
 
-export type Tab = 'scan' | 'license' | 'test' | 'final' | 'page'
+export type Tab = 'scan' | 'license' | 'test' | 'final' | 'page' | 'shots'
 export type Blocker = { tab: Tab | 'info'; text: string }
 // 출시 점검: 하나라도 남아 있으면 출시 보류
 export function blockers(a: Addon, versions: string[]): Blocker[] {
@@ -57,14 +61,17 @@ export function blockers(a: Addon, versions: string[]): Blocker[] {
   for (const f of a.files) if (!f.ok) b.push({ tab: 'license', text: `${f.name}의 출처를 확인해 주세요` })
   if (a.scan) { const n = isBad(a.scan).length; if (n) b.push({ tab: 'scan', text: `파일 검사에서 찾은 문제 ${n}개를 고쳐 주세요` }) }
   if (!supported(a, versions).length) b.push({ tab: 'test', text: '통과한 Blender 버전이 하나 이상 필요해요' })
+  const n = NEED_SHOTS - (a.shots?.length ?? 0)
+  if (n > 0) b.push({ tab: 'shots', text: `판매 그림이 ${n}장 더 필요해요` })
   if (a.intro.trim().length < 20) b.push({ tab: 'page', text: '하는 일을 20자 이상 적어 주세요' })
+  if (introEn(a).trim().length < 20) b.push({ tab: 'page', text: '영어 소개를 20자 이상 적어 주세요' })
   if (!a.limits.trim()) b.push({ tab: 'page', text: '알려진 제한을 적어 주세요' })
   for (const [k, , t] of CHECKS) if (!a.checks.includes(k)) b.push({ tab: 'final', text: t })
   return b
 }
 export const steps = (a: Addon, versions: string[]) => {
   const left = new Set(blockers(a, versions).map(x => x.tab))
-  return [!left.has('license'), !left.has('test') && !left.has('scan'), !left.has('final') && !left.has('page') && !left.has('info')]
+  return [!left.has('license'), !left.has('test') && !left.has('scan'), !left.has('final') && !left.has('shots') && !left.has('page') && !left.has('info')]
 }
 
 // 검사한 파일을 애드온 기록에 옮긴다. 직접 적은 내용은 덮어쓰지 않고, 이름과 버전만 파일을 따른다.
@@ -90,14 +97,20 @@ export function checkTest(t: Pick<TestRow, 'result' | 'memo' | 'link' | 'date'>)
 export const isLink = (s: string) => /^https?:\/\/[^\s]+$/i.test(s.trim())
 
 // 소개 글 초안. 통과한 버전과 확인한 라이선스만 들어간다.
+/** 영어 소개를 따로 적지 않았으면 애드온 파일의 짧은 소개를 쓴다. */
+export const introEn = (a: Addon) => a.introEn ?? a.scan?.tag ?? ''
+const install = (a: Addon) => ['1. Download the ZIP file. Do not unzip it.', `2. In Blender, open Edit > Preferences > ${a.scan?.kind === 'old' ? 'Add-ons' : 'Get Extensions'}.`, '3. Open the menu in the top right corner and choose Install from Disk.', '4. Select the ZIP file and check that the add-on is enabled.'].join('\n')
+/** 판매 자료에 넣는 검사 결과 */
+export const report = (a: Addon) => !a.scan ? '검사한 파일이 없어요.' : [`${a.name} v${a.version} 검사 결과`, `파일: ${a.scan.file}`, ...(a.scan.issues.length ? a.scan.issues.map(i => `${a.scan!.skip.includes(i.r) ? '[괜찮다고 표시함]' : i.lv === 'bad' ? '[고쳐야 해요]' : '[확인하세요]'} ${RULES[i.r].t}\n${RULES[i.r].why}${i.at.map(x => `\n- ${x}`).join('')}`) : ['알려진 문제를 찾지 못했어요.'])].join('\n\n')
 export function draft(a: Addon, versions: string[], lang: 'ko' | 'en'): string {
   const ko = lang === 'ko', v = supported(a, versions).join(', ')
   const lic = [...new Set(a.files.filter(f => f.ok).map(f => f.license))].join(', ')
   const part = (h: string, body: string, none: string) => `${h}\n${body.trim() || none}`
-  return [`${a.name} v${a.version}`, a.intro.trim() || (ko ? '(하는 일을 아직 적지 않음)' : '(not written yet)'),
+  return [`${a.name} v${a.version}`, (ko ? a.intro : introEn(a)).trim() || (ko ? '(하는 일을 아직 적지 않음)' : '(not written yet)'),
     ...(a.scan?.ops.length ? [part(ko ? '기능' : 'Features', a.scan.ops.map(o => `- ${o.label}${o.desc ? `: ${o.desc}` : ''}`).join('\n'), '')] : []),
     part(ko ? '지원 버전' : 'Compatibility', v && `Blender ${v}`, ko ? '(시험을 통과한 버전 없음)' : '(no tested version yet)'),
-    part(ko ? '알려진 제한' : 'Known limitations', a.limits, ko ? '(아직 적지 않음)' : '(not written yet)'),
+    ...(ko ? [] : [part('Installation', install(a), '')]),
+    part(ko ? '알려진 제한' : 'Known limitations', ko ? a.limits : a.limitsEn ?? '', ko ? '(아직 적지 않음)' : '(not written yet)'),
     part(ko ? '라이선스' : 'License', lic, ko ? '(아직 확인하지 않음)' : '(not confirmed yet)')].join('\n\n')
 }
 
@@ -135,6 +148,7 @@ const cleanFiles = (raw: unknown): FileRow[] => (Array.isArray(raw) ? raw : []).
   const f = { id: x.id, name: str(x.name, 120), source: str(x.source, 500), license: str(x.license, 80), ok: x.ok === true }
   return [{ ...f, ok: f.ok && !checkFile(f) }]
 })
+const cleanShots = (raw: unknown): Shot[] => (Array.isArray(raw) ? raw : []).slice(0, MAX_SHOTS).flatMap((x, i, all) => (x && isId(x.id) && all.findIndex(y => y?.id === x.id) === i ? [{ id: x.id, cap: str(x.cap, 60), fit: x.fit === 'contain' ? 'contain' as const : 'cover' as const, w: num(x.w) }] : []))
 const cleanTests = (raw: unknown): Record<string, TestRow> => {
   const out: Record<string, TestRow> = {}
   if (raw && typeof raw === 'object') for (const [k, x] of Object.entries(raw as Record<string, Record<string, unknown>>).slice(0, 40)) {
@@ -153,8 +167,8 @@ export function clean(raw: unknown): Workspace {
     if (!x || typeof x !== 'object') continue
     const o = x as Record<string, unknown>
     if (!isId(o.id) || !str(o.name, 60).trim() || w.addons.some(k => k.id === o.id)) continue
-    const sc = cleanScan(o.scan)
-    w.addons.push({ id: o.id, name: str(o.name, 60), task: str(o.task, 500), limits: str(o.limits, 500), intro: str(o.intro, 500), version: str(o.version, 14) || '0.1.0', files: cleanFiles(o.files), tests: cleanTests(o.tests), checks: CHECKS.map(c => c[0]).filter(k => Array.isArray(o.checks) && o.checks.includes(k)), ...(sc && { scan: sc }), createdAt: num(o.createdAt), updatedAt: num(o.updatedAt) })
+    const sc = cleanScan(o.scan), sh = cleanShots(o.shots)
+    w.addons.push({ id: o.id, name: str(o.name, 60), task: str(o.task, 500), limits: str(o.limits, 500), intro: str(o.intro, 500), version: str(o.version, 14) || '0.1.0', files: cleanFiles(o.files), tests: cleanTests(o.tests), checks: CHECKS.map(c => c[0]).filter(k => Array.isArray(o.checks) && o.checks.includes(k)), ...(sc && { scan: sc }), ...(sh.length && { shots: sh }), ...(typeof o.introEn === 'string' && { introEn: str(o.introEn, 500) }), ...(typeof o.limitsEn === 'string' && { limitsEn: str(o.limitsEn, 500) }), createdAt: num(o.createdAt), updatedAt: num(o.updatedAt) })
   }
   if (r.removed && typeof r.removed === 'object') for (const [k, v] of Object.entries(r.removed).slice(-2000)) if (isId(k)) w.removed[k] = num(v)
   if (Array.isArray(r.versions)) {
